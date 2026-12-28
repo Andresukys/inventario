@@ -1,6 +1,8 @@
-﻿import { Component, signal } from '@angular/core';
+﻿import { HttpClient } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 
 interface Producto {
+  id: number;
   nombre: string;
   stock: number;
 }
@@ -16,10 +18,10 @@ interface Producto {
         Añadir
       </button>
       <ul>
-        @for (p of productos(); track $index) {
+        @for (p of productos(); track p.id) {
           <li [class.bajo]="p.stock < 5">
             {{ p.nombre }}: {{ p.stock }} unidades
-            <button (click)="borrar($index)">Borrar</button>
+            <button (click)="borrar(p.id)">Borrar</button>
           </li>
         } @empty {
           <li>No hay productos todavía.</li>
@@ -35,17 +37,25 @@ interface Producto {
   `,
 })
 export class App {
-  productos = signal<Producto[]>([
-    { nombre: 'Tornillos', stock: 120 },
-    { nombre: 'Guantes', stock: 3 },
-  ]);
+  private http = inject(HttpClient);
+  productos = signal<Producto[]>([]);
+
+  constructor() {
+    this.cargar();
+  }
+
+  cargar() {
+    this.http.get<Producto[]>('/api/productos').subscribe((lista) => this.productos.set(lista));
+  }
 
   agregar(nombre: string, stock: number) {
     if (!nombre.trim() || !(stock >= 0)) return;
-    this.productos.update((lista) => [...lista, { nombre: nombre.trim(), stock }]);
+    this.http
+      .post('/api/productos', { nombre: nombre.trim(), stock })
+      .subscribe(() => this.cargar());
   }
 
-  borrar(indice: number) {
-    this.productos.update((lista) => lista.filter((_, i) => i !== indice));
+  borrar(id: number) {
+    this.http.delete(`/api/productos/${id}`).subscribe(() => this.cargar());
   }
 }
